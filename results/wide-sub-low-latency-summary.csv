@@ -1,0 +1,7 @@
+network,fixture,query,threshold_bytes,samples,median_ms,p10_ms,p90_ms,mean_ms,metadata_requests,range_requests,range_transferred_bytes,overread_ratio,stable_plan,same_plan_as_1m
+low_latency,wide_sub_1m_gaps,wide_projection,0,10,129.682,126.680,133.752,129.717,2,33,2622176,1.0000,true,false
+low_latency,wide_sub_1m_gaps,wide_projection,65536,10,129.204,124.691,132.386,128.431,2,33,2622176,1.0000,true,false
+low_latency,wide_sub_1m_gaps,wide_projection,262144,10,127.888,126.106,131.960,129.290,2,33,2622176,1.0000,true,false
+low_latency,wide_sub_1m_gaps,wide_projection,1048576,10,167.178,164.995,177.169,169.171,2,5,25560420,9.7478,true,true
+low_latency,wide_sub_1m_gaps,wide_projection,2097152,10,169.441,167.796,171.694,169.485,2,5,25560420,9.7478,true,true
+low_latency,wide_sub_1m_gaps,wide_projection,4194304,10,171.683,165.836,173.193,169.894,2,5,25560420,9.7478,true,true
