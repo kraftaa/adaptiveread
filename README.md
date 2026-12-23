@@ -68,6 +68,34 @@ cargo run --release --bin summarize -- results/datafusion.csv \
 
 See [FINDINGS.md](FINDINGS.md) for the current result.
 
+## Real S3 benchmark
+
+Build the optional S3 runner with the `s3` feature. It reads credentials only
+from the normal `AWS_*` environment, workload identity or container/instance
+role. Do not put credentials in commands, source files or CSV output.
+
+After uploading a generated case, run:
+
+```bash
+cargo run --release --features s3 --bin s3_screen -- \
+  --bucket YOUR_BUCKET \
+  --key adaptive-read/wide-sub-1m-gaps.parquet \
+  --region YOUR_REGION \
+  --trials 10 \
+  --concurrency 10 \
+  > results/s3-wide-sub.csv
+```
+
+Repeat with `wide-super-1m-gaps.parquet`, then summarize either CSV:
+
+```bash
+cargo run --release --bin summarize -- results/s3-wide-sub.csv \
+  > results/s3-wide-sub-summary.csv
+```
+
+The S3 runner measures real end-to-end query time and logical range calls. Its
+request count does not include retries performed internally by the HTTP client.
+
 ## Synthetic benchmark
 
 The smaller screening benchmark calls the real
@@ -99,9 +127,9 @@ of the following:
 
 ## Limitations
 
-The network remains a controlled simulator, not HTTP or S3. Its global
+The default benchmark network remains a controlled simulator. Its global
 concurrency, latency and aggregate bandwidth are explicit, but it does not
-model connection establishment, HTTP multiplexing, retries, server throttling
-or bandwidth variability. The generated fixtures include controlled boundary
-cases, not a representative workload corpus. Peak outstanding response bytes
-is a scheduling metric, not measured allocator or resident memory.
+model every HTTP or S3 behavior. Use the optional S3 runner for actual endpoint
+validation. The generated fixtures are controlled boundary cases, not a
+representative workload corpus. Peak outstanding response bytes is a
+scheduling metric, not measured allocator or resident memory.

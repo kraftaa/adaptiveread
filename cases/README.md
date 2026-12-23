@@ -46,6 +46,25 @@ aws s3 cp cases/wide-super-1m-gaps.parquet \
   s3://YOUR_BUCKET/adaptive-read/wide-super-1m-gaps.parquet
 ```
 
+Run the real S3 threshold sweep after upload:
+
+```bash
+cargo run --release --features s3 --bin s3_screen -- \
+  --bucket YOUR_BUCKET \
+  --key adaptive-read/wide-sub-1m-gaps.parquet \
+  --region YOUR_REGION \
+  --trials 10 > results/s3-wide-sub.csv
+
+cargo run --release --features s3 --bin s3_screen -- \
+  --bucket YOUR_BUCKET \
+  --key adaptive-read/wide-super-1m-gaps.parquet \
+  --region YOUR_REGION \
+  --trials 10 > results/s3-wide-super.csv
+```
+
+Credentials must be supplied through the normal AWS environment or workload
+identity. Never add keys to this repository or paste them into the command.
+
 The files contain generated numeric and filler data only—no credentials or
 private data.
 

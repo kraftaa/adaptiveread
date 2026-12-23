@@ -6,6 +6,15 @@ description = "A falsifiable benchmark of object_store byte-range coalescing pol
 license = "Apache-2.0"
 default-run = "adaptive-read-experiment"
 
+[features]
+default = []
+s3 = ["object_store/aws"]
+
+[[bin]]
+name = "s3_screen"
+path = "src/bin/s3_screen.rs"
+required-features = ["s3"]
+
 [dependencies]
 async-trait = "0.1.89"
 bytes = "1.10"
