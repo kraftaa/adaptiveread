@@ -1,14 +1,12 @@
-# Corrected findings
+# AdaptiveRead findings
 
 ## Decision
 
-**Proceed to real S3 validation, but do not build a RangePilot library yet.**
-The corrected representative fixtures show that 1 MiB is competitive, while
-two controlled wide-column cases demonstrate opposite failures exceeding the
-predeclared 20% screening threshold.
-
-This establishes that the mechanism can matter materially. It does not yet
-establish that normal production workloads need adaptation.
+**Defer building an adaptive policy.** The S3 tests show that a fixed 1 MiB
+threshold can over-read badly, and that the runtime penalty of the same read
+plan varies substantially between clients. A fixed 256 KiB threshold selected
+the lower-byte plan on both tested fixtures. The larger plan's initial timing
+advantage on the cloud-hosted client disappeared in a 30-round follow-up.
 
 ## Methodology
 
@@ -59,7 +57,7 @@ The selective aggregate always produced three range requests, so its I/O plan
 was threshold-insensitive. Small latency differences among its thresholds are
 ordinary execution variation, not policy effects.
 
-## Constructed counterexamples
+## Constructed cases on simulated networks
 
 The wide fixtures request eight small metric columns while skipping seven
 large string columns between them.
@@ -78,9 +76,9 @@ slightly too large. A 2–4 MiB policy produces 5 requests and transfers 36.57 M
 (13.95×), but avoiding repeated 50 ms request waves wins on the simulated
 1 GiB/s link.
 
-This is the sought conflict: a smaller threshold wins materially in one
-environment and a larger threshold wins materially in another. A static 1 MiB
-policy cannot select both plans.
+The two simulated conditions favor opposite read plans. Both improvements
+exceeded the 20% screening threshold, so these fixtures were carried forward
+to the S3 experiment.
 
 ## Network sensitivity
 
@@ -90,20 +88,50 @@ The qualitative plan ordering is stable:
   latency because it transfers 3.72× the requested bytes.
 - On the compressed fixture, the 33-request plan is competitive at low latency
   and increasingly valuable as request latency rises.
-- The 1 MiB plan remains competitive in every tested condition.
+- The 1 MiB plan remains competitive across the simulated conditions for these
+  two baseline fixtures.
 
 Raw measurements are in [results/datafusion.csv](results/datafusion.csv), and
 the median/p10/p90 summary is in
 [results/datafusion-summary.csv](results/datafusion-summary.csv).
 
-## What this does and does not establish
+## S3 measurements
 
-The experiment establishes that DataFusion reaches the controllable
-`get_ranges` hook and that compression/layout can change the range-coalescing
-boundary. It does not establish production S3 performance, a universal
-threshold, cost savings or measured memory consumption.
+The S3 runner queried the same generated Parquet objects from a Mac and a
+cloud-hosted Jupyter pod. The table shows recorded end-to-end median query
+times after warmup. Each sweep checked query results across all thresholds.
+Range counts are logical reads and exclude HTTP retries. The pod follow-up
+held the object, query, and concurrency fixed.
 
-The counterexamples are available in [cases](cases/README.md). The next
-decision gate is to reproduce them against a real S3-compatible endpoint while
-capturing actual requests and bytes. Only then should we collect independent
-workload traces or begin an adaptive policy.
+| Client and fixture | Concurrency | Rounds per threshold | 1 MiB median | Alternative median |
+| --- | ---: | ---: | ---: | ---: |
+| Mac, gaps below 1 MiB | 10 | 10 | 6,104.2 ms | 1,385.5 ms at 256 KiB |
+| Mac, gaps above 1 MiB | 10 | 10 | 1,117.0 ms | 9,096.5 ms at 4 MiB |
+| Mac, gaps above 1 MiB | 1 | 10 | 4,315.9 ms | 10,820.2 ms at 4 MiB |
+| Jupyter pod, gaps above 1 MiB | 10 | 10 | 154.4 ms | 143.4 ms at 4 MiB |
+| Jupyter pod, gaps above 1 MiB, follow-up | 10 | 30 | 144.2 ms | 147.0 ms at 4 MiB |
+
+On the sub-1 MiB fixture, lowering the threshold to 256 KiB increased range
+reads from 5 to 33, cut range bytes from 25.56 MB to 2.62 MB, and reduced the
+Mac median by 77%. It won all ten rounds.
+
+On the super-1 MiB fixture, raising the threshold to 4 MiB cut range reads
+from 33 to 5 and raised range bytes from 2.62 MB to 36.57 MB. At concurrency
+10 this plan was about 8.1× slower on the Mac. In the pod pilot, it led by
+11 ms at the median and won 6 of 10 rounds. In the 30-round follow-up, it
+trailed by 2.8 ms at the median and won 11 of 30 rounds. The 1 MiB p10–p90
+interval was 136.7–158.1 ms, and the 4 MiB interval was 138.5–161.6 ms.
+
+## Scope and next decision
+
+The S3 experiments confirm that merging can save requests at the cost of
+substantial extra transfer, and that the latency penalty for a given read
+plan can vary by client environment. The client comparison changes the full
+execution environment, so it cannot isolate network latency, bandwidth, or
+compute as the cause. The generated fixtures probe specific layout boundaries;
+the results do not establish a general production default.
+
+A larger threshold should show a repeatable, material end-to-end benefit on
+independent workloads before implementing adaptation. Compare any candidate
+against fixed thresholds and account for extra transfer and policy overhead.
+The [fixture guide](cases/README.md) describes how to reproduce the workloads.
